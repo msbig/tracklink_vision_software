@@ -1,0 +1,6 @@
+一轮检测怎么走
+1. 建立连接。 独立的 plc-s7-io 线程负责所有 S7 读写。首次连接先写结果 0，再读许可。重连时如果 NG 仍在锁存，则先写 2。这样不会把断线前排队的旧 OK 发给 PLC。[通讯主循环 (line 185)](D:/0_code_project_manager/create_Project/vision_software/vision_core/plc_io.py:185)
+2. 收到许可。 上位机读到许可从低变高后，开始新一轮检测，只接受本轮的新结果。许可采用电平轮询，因此如果 PLC 把许可拉低又拉高，而且两次变化都发生在两次读取之间，上位机可能看不到这次复位。[许可处理 (line 154)](D:/0_code_project_manager/create_Project/vision_software/vision_core/supervisor.py:154)
+3. 汇总各路结果。 所有启用的检测路都通过，才输出 1。有一路还在等待且没有故障时，输出 0。任一路检测 NG、工作进程异常、许可开启后超过 30 秒仍没有本轮首个结果，或已有状态超过 10 秒未更新，都会输出 2 并锁存。后续即使检测到 OK，也要等程序确认新的许可上升沿，或收到操作员复位，才会解除锁存。[结果汇总 (line 36)](D:/0_code_project_manager/create_Project/vision_software/vision_core/supervisor.py:36) · [操作员复位 (line 85)](D:/0_code_project_manager/create_Project/vision_software/vision_core/plc_io.py:85)
+4. 写回并确认。 写 DBB1 后，上位机会读回同一字节，核对值是否一致。读回值持续不匹配约 2 秒，就按通讯故障处理。心跳只等待 S7 写入应答，不额外读回。这里确认的是 DB 中的值，代码没有等待 PLC 梯形图处理完成的独立应答。[字节写入与校验 (line 73)](D:/0_code_project_manager/create_Project/vision_software/vision_core/plc.py:73)
+断线时要区分上位机状态和 PLC 里实际保留的值。 上位机遇到读写异常会标记离线，约 1 秒后重连。发送 OK 前还会检查许可是否在最近 3.5 秒内确认过、结果命令是否在最近 2.5 秒内更新过，以及两者是否属于同一轮。断线期间，上位机无法清掉 PLC 中最后一次写入的 1，所以这套设计依赖 PLC 侧监测 DBB2 是否持续变化，并在心跳超时后停止采信旧 OK。从上位机源码可以确认这个约定，现场 PLC 是否已实现该联锁，还需核对 PLC 程序。[发送条件与断线处理 (line 137)](D:/0_code_project_manager/create_Project/vision_software/vision_core/plc_io.py:137)

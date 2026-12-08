@@ -1,0 +1,105 @@
+{
+  "station": {
+    "name": "链轨视觉检测站"
+  },
+  "supervisor": {
+    "state_timeout_seconds": 10.0,
+    "first_result_timeout_seconds": 30.0,
+    "loop_interval_seconds": 0.5,
+    "write_keepalive_seconds": 3.0,
+    "startup_stop": true,
+    "enable_plc": false,
+    "permit_stale_seconds": 3.5,
+    "plc_reconnect_seconds": 1.0,
+    "slow_plc_operation_ms": 500.0,
+    "heartbeat_log_every": 10,
+    "command_stale_seconds": 2.5,
+    "worker_restart_enabled": true,
+    "worker_restart_delay_seconds": 3.0,
+    "worker_restart_max": 3,
+    "worker_restart_window_seconds": 300.0,
+    "serialize_mvs": true,
+    "mvs_call_watchdog_seconds": 20.0
+  },
+  "plc": {
+    "ip": "192.168.1.10",
+    "rack": 0,
+    "slot": 1,
+    "connection_type": 3,
+    "db_number": 4,
+    "result_byte_offset": 1,
+    "heartbeat_byte_offset": 2,
+    "permit_byte_offset": 3,
+    "poll_seconds": 2.0,
+    "permit_poll_seconds": 1.0,
+    "heartbeat_interval_seconds": 2.0
+  },
+  "lines": [
+    {
+      "line_id": "line1",
+      "display_name": "右侧链轨",
+      "enabled": true,
+      "camera": {
+        "backend": "mvs",
+        "ip": "169.254.177.11",
+        "user_set": "UserSet1",
+        "sdk_python_path": null,
+        "grab_timeout_ms": 3000,
+        "reconnect_seconds": 1.0,
+        "grab_api": "caller_buffer"
+      },
+      "model": {
+        "path": "models/best.onnx",
+        "imgsz": 1280,
+        "confidence": 0.7,
+        "device": "cpu"
+      },
+      "inspection": {
+        "expected_label": "front_right",
+        "minimum_overlap_px": -2.0,
+        "maximum_overlap_px": null,
+        "overlap_axis": "x"
+      },
+      "runtime": {
+        "max_inference_fps": 0.3,
+        "show_window": false,
+        "save_ng_images": true,
+        "ng_output_dir": "data/ng/line1",
+        "empty_frame_policy": "ok"
+      }
+    },
+    {
+      "line_id": "line2",
+      "display_name": "左侧链轨",
+      "enabled": true,
+      "camera": {
+        "backend": "mvs",
+        "ip": "169.254.177.12",
+        "user_set": "UserSet1",
+        "sdk_python_path": null,
+        "grab_timeout_ms": 3000,
+        "reconnect_seconds": 1.0,
+        "grab_api": "caller_buffer"
+      },
+      "model": {
+        "path": "models/best.onnx",
+        "imgsz": 1280,
+        "confidence": 0.7,
+        "device": "cpu"
+      },
+      "inspection": {
+        "expected_label": "front_left",
+        "minimum_overlap_px": -2.0,
+        "maximum_overlap_px": null,
+        "overlap_axis": "x"
+      },
+      "runtime": {
+        "max_inference_fps": 0.3,
+        "show_window": false,
+        "save_ng_images": true,
+        "ng_output_dir": "data/ng/line2",
+        "empty_frame_policy": "ok"
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+fastapi>=0.116,<1
+uvicorn[standard]>=0.35,<1
+# 检测核心（已在现场 yolo_env 中安装）
+ultralytics
+onnx
+onnxruntime
+opencv-python
+numpy
+python-snap7
