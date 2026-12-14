@@ -48,7 +48,10 @@ def decide_vision_result(
                 reasons[line_id] = "等待本轮新检测"
             continue
         age = now - state.updated_mono
-        if not state.healthy:
+        if state.recovering:
+            waiting = True
+            reasons[line_id] = "; ".join(state.reasons)
+        elif not state.healthy:
             ng = True
             reasons[line_id] = "; ".join(state.reasons) or "worker unhealthy"
         elif state.updated_mono <= 0 or age > state_timeout:
@@ -107,7 +110,8 @@ class Supervisor:
         if state.generation != self.generation:
             return
         # Every NG in this generation latches, even if a newer OK is queued.
-        if self.link_ok and self.permit and (not state.healthy or (not state.passed and not state.waiting)):
+        if (self.link_ok and self.permit and not state.recovering
+                and (not state.healthy or (not state.passed and not state.waiting))):
             self.hold_ng = True
         previous = self.states.get(state.line_id)
         if previous is None or (state.generation, state.updated_mono) >= (previous.generation, previous.updated_mono):
@@ -130,13 +134,10 @@ class Supervisor:
         for state in results:
             previous = self.states.get(state.line_id)
             if (state.healthy and state.generation == self.generation and state.line_id not in faults
-                    and previous is not None and not previous.healthy
-                    and any(reason.startswith("worker ") for reason in previous.reasons)):
+                    and previous is not None and not previous.healthy):
                 self.states.pop(state.line_id)  # recovery supersedes synthetic watchdog state
             self._accept_state(state)
-        for line_id, reason in faults.items():
-            self.states[line_id] = LineState(line_id, False, False, time.time(),
-                generation=self.generation, updated_mono=now, reasons=[reason])
+        self.states.update(faults)
 
     def _new_generation(self, now: float, reset_ng: bool) -> None:
         if reset_ng:
@@ -222,13 +223,15 @@ class Supervisor:
             print("[Supervisor] 独立 PLC IO 线程，S7 请求不阻塞视觉监督", flush=True)
 
     def _line_state(self, state: LineState | None, permit: bool, now: float) -> str:
-        """单路当前状态（不含整机 NG 锁存）：paused/waiting/fault/timeout/ng/ok。"""
+        """单路当前状态，不含整机 NG 锁存。"""
         if not permit:
             return "paused"
         if state is None or state.generation != self.generation:
             if now - self.permit_since > self.cfg.supervisor.first_result_timeout_seconds:
                 return "timeout"
             return "waiting"
+        if state.recovering:
+            return "recovering"
         if not state.healthy:
             return "fault"
         if state.updated_mono <= 0 or now - state.updated_mono > self.cfg.supervisor.state_timeout_seconds:

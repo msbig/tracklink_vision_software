@@ -116,6 +116,7 @@ function overallVerdict(live: LivePayload | null, connected: boolean) {
   if (!live.status_fresh || !status) return { cls: 'ng', text: '无响应', sub: '检测核心超过 5 秒未更新状态' }
   if (status.result === 'OK') return { cls: 'ok', text: '合格', sub: '全部工位合格' }
   if (status.result === 'NG') return { cls: 'ng', text: 'NG', sub: status.hold_ng ? 'NG 已锁存' : '存在不合格工位' }
+  if (status.lines.some((line) => line.state === 'recovering')) return { cls: 'idle', text: '恢复中', sub: '等待重启后的新检测结果' }
   return { cls: 'idle', text: '待检测', sub: status.permit ? '等待本轮检测结果' : '无检测许可' }
 }
 
@@ -159,10 +160,15 @@ function CameraPanel({ id, name, statusLine, resultMeta, liveMeta, stats, fresh,
   const [view, setView] = useState<'result' | 'live'>('result')
   const [overlay, setOverlay] = useState(true)
   const [zoom, setZoom] = useState(false)
-  const meta = view === 'result' ? resultMeta : liveMeta
-  const url = meta ? `/api/frames/${encodeURIComponent(id)}/${view}?stamp=${meta.stamp}` : null
-  const shown = useLoadedFrame(meta, url)
   const state = fresh ? statusLine?.state : undefined
+  const unavailable = state === 'recovering' || state === 'fault' || state === 'timeout'
+  const meta = unavailable ? null : view === 'result' ? resultMeta : liveMeta
+  const url = meta ? `/api/frames/${encodeURIComponent(id)}/${view}?stamp=${meta.stamp}` : null
+  const loaded = useLoadedFrame(meta, url)
+  const shown = unavailable ? null : loaded
+  const placeholder = state === 'recovering' ? '正在恢复，等待新画面…'
+    : unavailable ? '当前没有有效画面'
+    : view === 'result' ? '等待检测结果…' : '等待相机画面…'
   const reasons = statusLine && state !== 'ok' ? splitReasons(statusLine.reason) : []
   const rate = stats && stats.total ? ((stats.ng / stats.total) * 100).toFixed(1) : '0.0'
   const frameReasons = view === 'result' ? shown?.meta.reasons ?? [] : []
@@ -190,7 +196,7 @@ function CameraPanel({ id, name, statusLine, resultMeta, liveMeta, stats, fresh,
       </div>
       <div className="camera-view">
         <FrameView src={shown?.src ?? null} meta={shown?.meta ?? null} overlay={overlay && view === 'result'} onClick={() => shown && setZoom(true)}
-          placeholder={view === 'result' ? '等待首次检测结果…' : '等待相机画面…'} />
+          placeholder={placeholder} />
         {view === 'result' && shown?.meta.verdict && (
           <span className={'frame-verdict ' + shown.meta.verdict}>{shown.meta.verdict === 'ok' ? 'OK' : shown.meta.verdict === 'ng' ? 'NG' : '等待'}</span>
         )}

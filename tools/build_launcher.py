@@ -15,7 +15,7 @@ NAME = "启动检测软件"
 def build():
     root = Path(__file__).resolve().parents[1]
     bat = root / f"{NAME}.bat"
-    icon = root / "track_link_detection_re.ico"
+    icon = root / "track_link_detection.original.ico"
     for path in (bat, icon):
         if not path.is_file():
             raise SystemExit(f"缺少文件：{path}")
@@ -35,7 +35,8 @@ def build():
             "--distpath", str(root),
             str(Path(__file__).resolve()),
         ], cwd=root, check=True)
-    print(f"已生成 {root / ('链轨节视觉检测' + '.exe')}")
+    print(f"已生成 {root / f'{NAME}.exe'}")
+
 
 
 def launch():

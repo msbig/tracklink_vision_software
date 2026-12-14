@@ -25,7 +25,7 @@ MODEL_SUFFIXES = (".onnx", ".pt", ".engine", ".openvino")
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from vision_core.config import load_config  # noqa: E402
+from vision_core.config import SupervisorConfig, load_config  # noqa: E402
 
 _lock = threading.Lock()
 _class_cache: dict[str, tuple[float, list[str] | None]] = {}
@@ -64,6 +64,8 @@ def _atomic_write(path: Path, data: dict[str, Any]) -> None:
 def resolve_for_runtime(settings: dict[str, Any]) -> dict[str, Any]:
     """检测核心按配置文件所在目录解析相对路径，这里统一换成绝对路径。"""
     resolved = copy.deepcopy(settings)
+    if isinstance(resolved.get("supervisor"), dict):
+        resolved["supervisor"].setdefault("worker_recovery_seconds", SupervisorConfig.worker_recovery_seconds)
     for line in resolved.get("lines", []):
         model = line.get("model", {})
         if model.get("path"):

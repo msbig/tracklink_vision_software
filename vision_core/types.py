@@ -49,6 +49,7 @@ class LineState:
     updated_mono: float = 0.0
     reasons: list[str] = field(default_factory=list)
     waiting: bool = False
+    recovering: bool = False  # 仅监督进程设置，恢复期间没有可用检测结果
 
     @property
     def ok(self) -> bool:

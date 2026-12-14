@@ -93,6 +93,7 @@ class SupervisorConfig:
     worker_restart_window_seconds: float = 300.0
     serialize_mvs: bool = True
     mvs_call_watchdog_seconds: float = 20.0
+    worker_recovery_seconds: float = 12.0  # 0 表示子进程异常立即锁存 NG
 
 
 @dataclass(frozen=True)
@@ -206,6 +207,9 @@ def _supervisor(data: dict[str, Any]) -> SupervisorConfig:
     _positive_number("supervisor.command_stale_seconds", cfg.command_stale_seconds)
     _positive_number("supervisor.worker_restart_delay_seconds", cfg.worker_restart_delay_seconds)
     _positive_number("supervisor.worker_restart_window_seconds", cfg.worker_restart_window_seconds)
+    recovery = cfg.worker_recovery_seconds
+    if type(recovery) not in (int, float) or not math.isfinite(recovery) or recovery < 0:
+        raise ValueError("supervisor.worker_recovery_seconds 必须为非负有限数值。")
     _positive_number("supervisor.mvs_call_watchdog_seconds", cfg.mvs_call_watchdog_seconds)
     if type(cfg.serialize_mvs) is not bool:
         raise ValueError("supervisor.serialize_mvs 必须为布尔值")

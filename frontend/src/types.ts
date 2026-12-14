@@ -57,6 +57,7 @@ export interface Settings {
     state_timeout_seconds: number
     first_result_timeout_seconds: number
     worker_restart_max: number
+    worker_recovery_seconds?: number
     [key: string]: unknown
   }
   plc: PlcCfg
@@ -112,7 +113,7 @@ export interface FrameMeta {
   saved_result?: string
 }
 
-export type LineState = 'ok' | 'ng' | 'waiting' | 'paused' | 'fault' | 'timeout'
+export type LineState = 'ok' | 'ng' | 'waiting' | 'recovering' | 'paused' | 'fault' | 'timeout'
 
 export interface StatusLine {
   id: string

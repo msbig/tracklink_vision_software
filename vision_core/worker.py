@@ -12,7 +12,7 @@ import traceback
 from .config import LineConfig
 from .frame_stream import FrameStream
 from .types import LineState
-from .worker_progress import native_trace, update_progress
+from .worker_progress import NG_GENERATION, native_trace, update_progress
 
 
 def _publish(channel, state: LineState) -> None:
@@ -172,6 +172,8 @@ def _run_worker(line: LineConfig, base_dir: str, result_queue, stop_event,
                     waiting = empty and line.runtime.empty_frame_policy == "idle"
                     if empty and line.runtime.empty_frame_policy == "ng":
                         inspection.add_reason("No target detected")
+                    if not inspection.passed and not waiting and progress is not None:
+                        progress[NG_GENERATION] = generation
                     state = LineState(
                         line_id=line.line_id,
                         passed=inspection.passed,

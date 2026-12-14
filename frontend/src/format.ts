@@ -12,6 +12,7 @@ export const LINE_STATE_LABEL: Record<LineState, string> = {
   ok: '合格',
   ng: '不合格',
   waiting: '等待检测',
+  recovering: '恢复中',
   paused: '暂停',
   fault: '故障',
   timeout: '超时',

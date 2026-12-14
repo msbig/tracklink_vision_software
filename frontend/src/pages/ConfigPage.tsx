@@ -312,6 +312,10 @@ export function ConfigPage({ saved, meta: initialMeta, readonly, onSaved, onStar
                   <NumberInput value={draft.supervisor.worker_restart_max} step={1} min={0} integer unit="次"
                     onChange={(v) => update((d) => { d.supervisor.worker_restart_max = v })} />
                 </Field>
+                <Field label="子进程恢复时限" hint="从断管或原生崩溃起计，期间输出等待（0）。超时锁存 NG，设为 0 则立即锁存">
+                  <NumberInput value={draft.supervisor.worker_recovery_seconds ?? 12} step={1} min={0} unit="秒"
+                    onChange={(v) => update((d) => { d.supervisor.worker_recovery_seconds = v })} />
+                </Field>
               </div>
             </Collapse>
           </fieldset>

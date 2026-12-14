@@ -33,6 +33,11 @@ class SharedFlag:
         return True
 
 
+# 前四项是两个线程的阶段和时间。最后一项由检测线程单独写入，
+# 即使结果管道随进程关闭，父进程也能识别已判 NG 的轮次。
+NG_GENERATION = 4
+
+
 PHASE_NAMES = {
     0: "starting", 1: "loading_model", 2: "opening_camera",
     3: "waiting_frame", 4: "permit_off", 5: "inference",
