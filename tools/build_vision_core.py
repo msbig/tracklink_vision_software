@@ -50,7 +50,15 @@ def build(output):
         command.build_lib = str(package.parent)
         command.build_temp = str(work / "obj")
         command.ensure_finalized()
-        command.run()
+        # MSVC 将源文件路径拼到 obj 下，使用相对路径避免重复嵌套后超过 Windows 限制。
+        previous = Path.cwd()
+        try:
+            os.chdir(work)
+            for module in modules:
+                module.sources = [os.path.relpath(path) for path in module.sources]
+            command.run()
+        finally:
+            os.chdir(previous)
 
         for module in modules:
             if not Path(command.get_ext_fullpath(module.name)).is_file():

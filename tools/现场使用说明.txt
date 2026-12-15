@@ -1,0 +1,22 @@
+链轨节视觉检测软件 · 现场使用说明
+
+一、首次部署
+请将整个 ZIP 解压到可写的本地目录，例如 D:\TrackLink。请勿在压缩包内直接运行，也不要单独复制 EXE。
+本包适用于 Windows x64，启动器使用外部 Python 3.10 x64 环境。已配置 yolo_env 的电脑可直接启动。
+首次配置环境时，安装 Anaconda 或 Miniconda，在其命令行进入解压后的软件目录并执行
+    conda create -n yolo_env python=3.10 -y
+    conda activate yolo_env
+    python -m pip install -r backend\requirements.txt
+自定义安装位置可将 VISION_PYTHON 环境变量设为该环境 python.exe 的完整路径。
+使用海康相机时请安装 MVS 和对应驱动、Python SDK。启动前关闭占用相机的其他程序。
+
+二、启动和退出
+双击「链轨节视觉检测软件.exe」，保持控制台开启。若页面未打开，可访问 http://127.0.0.1:8765 。
+首次使用请核对各工位的相机 IP、模型、目标标签和检测阈值，抓拍并试检测。出厂配置关闭 PLC 联动。
+需要联动时，请先核对 PLC 地址、数据块、偏移和许可逻辑，经现场验证后再启用。
+退出前请先停止检测，再在控制台按 Ctrl+C。仅关闭浏览器不会停止检测。
+
+三、升级
+先停止旧版本并备份原目录，尤其是 data\settings.json、models 和检测记录。
+将新版本解压到新目录。需要沿用旧参数时，在启动前复制原 data\settings.json 并确认模型路径有效。
+核对参数并完成试检测后再投入使用。保留原目录以便回退。

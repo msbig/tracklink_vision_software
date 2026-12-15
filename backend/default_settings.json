@@ -50,8 +50,8 @@
         "grab_api": "caller_buffer"
       },
       "model": {
-        "path": "models/best.onnx",
-        "imgsz": 1280,
+        "path": "models/best640x640.onnx",
+        "imgsz": 640,
         "confidence": 0.7,
         "device": "cpu"
       },
@@ -83,8 +83,8 @@
         "grab_api": "caller_buffer"
       },
       "model": {
-        "path": "models/best.onnx",
-        "imgsz": 1280,
+        "path": "models/best640x640.onnx",
+        "imgsz": 640,
         "confidence": 0.7,
         "device": "cpu"
       },

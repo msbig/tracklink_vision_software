@@ -15,6 +15,14 @@ FastAPI + React 的现场软件。检测核心在 `vision_core/`（海康 MVS �
 
 脚本会启动服务并用 Edge 应用窗口打开 http://127.0.0.1:8765 。关闭控制台窗口或按 Ctrl+C，会先停止检测（向 PLC 写安全值、释放相机），然后退出。依赖见 `backend/requirements.txt`（现场 yolo_env 已具备）。只有修改前端时才需要 Node.js。
 
+## 一键发布 Windows 版
+
+在 IDE 中直接运行根目录的 [release.py](release.py)，无需填写参数。看到「发布成功」后，将控制台给出的 `releases/链轨节视觉检测软件_v1.1.0_日期_时间.zip` 发给接收方即可。重复运行保留历史包。版本号可改脚本顶部的 `VERSION`，也可单次指定 `python release.py --version 1.1.1`。
+
+- **开发机**需要 Windows x64、Python 3.10 x64 的 `yolo_env`、`backend/requirements.txt` 中的运行依赖、setuptools、Visual Studio C++ 桌面开发工具和 Node.js。建议在 IDE 选用该解释器，也可用 `VISION_PYTHON` 指定 python.exe。首次缺少 Cython 或 PyInstaller 时脚本会通过 pip 安装到项目内的 `.release-tools/`，缺少 Vite 时执行 `npm ci`，此时需要网络或本地缓存。
+- 脚本依次执行自动化测试、前端构建、检测核心和后端编译、启动器打包及解压校验。失败时停止，不覆盖已发布的 ZIP。发布使用当前工作目录中的源码和 `models/`，配置取自 `backend/default_settings.json`，PLC 联动默认关闭。开发机的 `data/`、历史日志和图片不随包发送。
+- **接收方**需完整解压，按包内「现场使用说明.txt」准备 Python 3.10 x64 环境和相机 SDK，双击「链轨节视觉检测软件.exe」。包中已含前端，无需 Node.js 或编译工具。升级时先停止旧版并备份现场配置，在新目录验证后切换。
+
 ## 使用流程
 
 1. **参数配置页**：按工位设置相机 IP、目标标签（从模型类别中选择）、置信度、水平方向重叠阈值、检测频率、无目标时的判定和 NG 图片保存。图像按相机原图使用，不做旋转；重叠只沿水平方向计算。PLC 卡片可以开关联动，并支持只读的连接测试。不常改的参数收在「高级参数」中，内部时序参数不在界面上显示，保留在 `data/settings.json` 中。

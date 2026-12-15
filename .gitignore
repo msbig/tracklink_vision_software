@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 /.idea/
 /data/
+/releases/
+/.release-tools/
+/release/

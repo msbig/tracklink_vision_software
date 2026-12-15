@@ -1,5 +1,6 @@
 """在 Windows 上运行 python tools/build_launcher.py，用 PyInstaller 生成启动检测软件.exe。"""
 
+import argparse
 import ctypes
 import os
 from pathlib import Path
@@ -12,8 +13,9 @@ from tempfile import TemporaryDirectory
 NAME = "启动检测软件"
 
 
-def build():
+def build(output=None):
     root = Path(__file__).resolve().parents[1]
+    output = output or root / f"{NAME}.exe"
     bat = root / f"{NAME}.bat"
     icon = root / "track_link_detection.original.ico"
     for path in (bat, icon):
@@ -27,15 +29,15 @@ def build():
         subprocess.run([
             sys.executable, "-m", "PyInstaller",
             "--onefile", "--console", "--noupx",
-            "--name", NAME,
+            "--name", output.stem,
             "--icon", str(icon),
             "--add-data", f"{payload}:.",
             "--specpath", tmp,
             "--workpath", str(Path(tmp) / "build"),
-            "--distpath", str(root),
+            "--distpath", str(output.parent),
             str(Path(__file__).resolve()),
         ], cwd=root, check=True)
-    print(f"已生成 {root / f'{NAME}.exe'}")
+    print(f"已生成 {output}")
 
 
 
@@ -67,4 +69,9 @@ if __name__ == "__main__":
         raise SystemExit("请在 Windows 上运行。")
     if getattr(sys, "frozen", False):
         sys.exit(launch())
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, help="启动器输出路径（.exe）")
+    args = parser.parse_args()
+    if args.out and args.out.suffix.lower() != ".exe":
+        parser.error("--out 应为 .exe 文件")
+    build(args.out.resolve() if args.out else None)
