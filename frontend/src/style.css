@@ -260,7 +260,7 @@ fieldset:disabled input, fieldset:disabled select { opacity: .7; }
 .state-badge { padding: 4px 14px; border-radius: 6px; font-weight: 700; background: var(--panel-3); color: var(--muted); }
 .state-badge.ok { background: var(--ok); color: #052e16; }
 .state-badge.ng, .state-badge.fault, .state-badge.timeout { background: var(--ng); color: #fff; }
-.state-badge.waiting, .state-badge.recovering, .state-badge.paused { background: var(--warn-bg); color: #fcd34d; }
+.state-badge.waiting, .state-badge.paused { background: var(--warn-bg); color: #fcd34d; }
 .camera-tools { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 12px; }
 .camera-view { position: relative; flex: 1; min-height: 0; padding: 8px; }
 .camera-view .frame-view { min-height: 0; }
@@ -271,7 +271,7 @@ fieldset:disabled input, fieldset:disabled select { opacity: .7; }
 .camera > footer { padding: 8px 14px 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
 .camera .reasons { display: flex; flex-wrap: wrap; gap: 6px; min-height: 24px; font-size: 13px; }
 .camera .reasons span:not(.muted):not(.ok-text) { padding: 2px 8px; border-radius: 5px; background: var(--ng-bg); color: #fca5a5; }
-.camera.waiting .reasons span:not(.muted), .camera.recovering .reasons span:not(.muted), .camera.paused .reasons span:not(.muted) { background: var(--warn-bg); color: #fcd34d; }
+.camera.waiting .reasons span:not(.muted), .camera.paused .reasons span:not(.muted) { background: var(--warn-bg); color: #fcd34d; }
 .camera .numbers { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .camera .numbers b { color: var(--text); font-size: 14px; }
 .camera .numbers .ok-text b { color: var(--ok); }
@@ -310,6 +310,16 @@ fieldset:disabled input, fieldset:disabled select { opacity: .7; }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .verdict { width: 200px; }
   .verdict strong { font-size: 36px; }
+}
+/* 低分辨率操作台展开记录时，仍为每排相机保留画面空间。 */
+@media (min-width: 1101px) {
+  .cameras { min-height: 320px; }
+  .cameras.n3, .cameras.n4 { min-height: 654px; }
+  .monitor-page > .bottom-panel { height: clamp(150px, 100vh - 600px, 270px); }
+}
+@media (min-width: 1101px) and (max-height: 900px) {
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .tile { padding: 8px 10px; }
 }
 @media (max-width: 1100px) {
   .line-body { grid-template-columns: 1fr; }

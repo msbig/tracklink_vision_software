@@ -12,7 +12,7 @@ export const LINE_STATE_LABEL: Record<LineState, string> = {
   ok: '合格',
   ng: '不合格',
   waiting: '等待检测',
-  recovering: '恢复中',
+  recovering: '等待检测',
   paused: '暂停',
   fault: '故障',
   timeout: '超时',
@@ -29,10 +29,13 @@ const REASON_RULES: [RegExp, (...m: string[]) => string][] = [
   [/^Pair (\d+) ([XY]) overlap too large: ([-\d.]+) px > ([-\d.]+) px$/,
     (n, a, v, l) => `第 ${n} 对 ${a} 向重叠过大：${v} px > ${l} px`],
   [/^No target detected$/, () => '未检测到目标'],
-  [/^worker exited(.*)$/, (rest) => `检测子进程退出${rest}`],
-  [/^worker native call stalled \((\w+), ([\d.]+)s\)(.*)$/, (op, s, rest) => `相机 SDK 调用卡死（${op}，${s}s）${rest}`],
-  [/^worker IPC closed(.*)$/, (rest) => `检测子进程通信中断${rest}`],
-  [/^worker (?:start|restart) failed: (.*)$/, (e) => `检测子进程启动失败：${e}`],
+  [/^子进程自动恢复中/, () => LINE_STATE_LABEL.waiting],
+  [/^子进程恢复超时/, () => '等待检测结果超时，请检查相机和运行日志'],
+  [/^自动重启已关闭或次数已用尽/, () => '检测不可用，请人工检查'],
+  [/^进程中断前已检测到 NG/, () => '已检测到 NG'],
+  [/^worker (?:exited|IPC closed)/, () => '未收到有效检测结果，请检查运行日志'],
+  [/^worker native call stalled \((\w+), ([\d.]+)s\)/, (op, s) => `相机 SDK 调用卡死（${op}，${s}s）`],
+  [/^worker (?:start|restart) failed: (.*)$/, (e) => `检测启动失败：${e}`],
   [/^inspection NG$/, () => '判定 NG'],
   [/^OK$/, () => '合格'],
 ]
@@ -47,6 +50,16 @@ export function translateReason(reason: string): string {
 
 export function splitReasons(reason: string): string[] {
   return reason ? reason.split('; ').map(translateReason) : []
+}
+
+// 仅整理页面上的运行日志。一次汇总可能同时包含其他工位的 NG，须逐路处理。
+export function monitorLogText(text: string): string {
+  if (/^\[Watchdog\] .+(?: started pid=| recovered;|: worker (?:IPC closed|exited))/.test(text)) return ''
+  if (/^\[[^\]]+\] (?:worker started, pid=|native crash log=)/.test(text)) return ''
+  if (!text.startsWith('[Supervisor] PERMIT=')) return text
+  return text.split(' | ').map((part) =>
+    part.replace(/: ((?:worker |子进程|进程中断前|自动重启已关闭).*)$/, (_, reason) => ': ' + translateReason(reason))
+  ).join(' | ')
 }
 
 export function clock(seconds: number | null | undefined, withDate = false): string {

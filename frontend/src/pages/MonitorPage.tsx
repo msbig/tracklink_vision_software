@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, useNow } from '../api'
 import { FrameView } from '../components/FrameView'
 import { Confirm, Modal } from '../components/Modal'
-import { ago, clock, duration, LINE_STATE_LABEL, lineName, RUNTIME_LABEL, splitReasons, translateReason } from '../format'
+import { ago, clock, duration, LINE_STATE_LABEL, lineName, monitorLogText, RUNTIME_LABEL, splitReasons, translateReason } from '../format'
 import type { FrameMeta, LineStats, LivePayload, LogLine, ResultRecord, Settings, StatusLine } from '../types'
 
 type Props = {
@@ -84,6 +84,7 @@ export function MonitorPage({ live, connected, logs, settings, onGoConfig }: Pro
         {lineIds.map((id) => (
           <CameraPanel key={id} id={id} name={lineName(settings.lines, id)}
             statusLine={status?.lines.find((l) => l.id === id) ?? null}
+            statusTime={status?.time ?? 0}
             resultMeta={live?.frames[id]?.result ?? null}
             liveMeta={live?.frames[id]?.live ?? null}
             stats={live?.stats[id]}
@@ -116,7 +117,6 @@ function overallVerdict(live: LivePayload | null, connected: boolean) {
   if (!live.status_fresh || !status) return { cls: 'ng', text: '无响应', sub: '检测核心超过 5 秒未更新状态' }
   if (status.result === 'OK') return { cls: 'ok', text: '合格', sub: '全部工位合格' }
   if (status.result === 'NG') return { cls: 'ng', text: 'NG', sub: status.hold_ng ? 'NG 已锁存' : '存在不合格工位' }
-  if (status.lines.some((line) => line.state === 'recovering')) return { cls: 'idle', text: '恢复中', sub: '等待重启后的新检测结果' }
   return { cls: 'idle', text: '待检测', sub: status.permit ? '等待本轮检测结果' : '无检测许可' }
 }
 
@@ -147,10 +147,11 @@ function useLoadedFrame(meta: FrameMeta | null, url: string | null) {
   return shown
 }
 
-function CameraPanel({ id, name, statusLine, resultMeta, liveMeta, stats, fresh, now }: {
+function CameraPanel({ id, name, statusLine, statusTime, resultMeta, liveMeta, stats, fresh, now }: {
   id: string
   name: string
   statusLine: StatusLine | null
+  statusTime: number
   resultMeta: FrameMeta | null
   liveMeta: FrameMeta | null
   stats?: LineStats
@@ -161,17 +162,26 @@ function CameraPanel({ id, name, statusLine, resultMeta, liveMeta, stats, fresh,
   const [overlay, setOverlay] = useState(true)
   const [zoom, setZoom] = useState(false)
   const state = fresh ? statusLine?.state : undefined
-  const unavailable = state === 'recovering' || state === 'fault' || state === 'timeout'
+  const recovering = statusLine?.state === 'recovering'
+  const unavailable = state === 'fault' || state === 'timeout'
   const meta = unavailable ? null : view === 'result' ? resultMeta : liveMeta
   const url = meta ? `/api/frames/${encodeURIComponent(id)}/${view}?stamp=${meta.stamp}` : null
   const loaded = useLoadedFrame(meta, url)
   const shown = unavailable ? null : loaded
-  const placeholder = state === 'recovering' ? '正在恢复，等待新画面…'
-    : unavailable ? '当前没有有效画面'
+  // 状态和图片异步到达。恢复期间保留底图，直到新画面加载完成才重新显示判定和标注。
+  const [lastRecoveryTime, setLastRecoveryTime] = useState(0)
+  useEffect(() => {
+    if (recovering) setLastRecoveryTime(statusTime)
+  }, [recovering, statusTime])
+  const previousFrame = recovering || (!!shown && shown.meta.stamp <= lastRecoveryTime)
+  const currentFrame = previousFrame ? null : shown?.meta
+  const result = view === 'result' ? currentFrame : null
+  const placeholder = unavailable ? '当前没有有效画面'
     : view === 'result' ? '等待检测结果…' : '等待相机画面…'
-  const reasons = statusLine && state !== 'ok' ? splitReasons(statusLine.reason) : []
+  const reasons = statusLine && !recovering && state !== 'ok' ? splitReasons(statusLine.reason) : []
   const rate = stats && stats.total ? ((stats.ng / stats.total) * 100).toFixed(1) : '0.0'
-  const frameReasons = view === 'result' ? shown?.meta.reasons ?? [] : []
+  const frameReasons = result?.reasons ?? []
+  const frameLabel = previousFrame ? '上一帧' : view === 'result' ? `帧 #${shown?.meta.frame}` : '实时画面'
 
   return (
     <article className={'camera ' + (state ?? 'unknown')}>
@@ -191,14 +201,14 @@ function CameraPanel({ id, name, statusLine, resultMeta, liveMeta, stats, fresh,
           <label className="check"><input type="checkbox" checked={overlay} onChange={(e) => setOverlay(e.target.checked)} />标注</label>
         )}
         <span className="spacer" />
-        {shown && <small className="muted">{view === 'result' ? `帧 #${shown.meta.frame}` : (shown.meta.permit ? '许可中' : '无许可')} · {ago(shown.meta.stamp, now)}</small>}
+        {shown && <small className="muted">{view === 'live' && !previousFrame ? (shown.meta.permit ? '许可中' : '无许可') : frameLabel} · {ago(shown.meta.stamp, now)}</small>}
         <button type="button" className="icon-btn" title="放大" disabled={!shown} onClick={() => setZoom(true)}>⤢</button>
       </div>
       <div className="camera-view">
-        <FrameView src={shown?.src ?? null} meta={shown?.meta ?? null} overlay={overlay && view === 'result'} onClick={() => shown && setZoom(true)}
+        <FrameView src={shown?.src ?? null} meta={shown?.meta ?? null} overlay={overlay && !!result} onClick={() => shown && setZoom(true)}
           placeholder={placeholder} />
-        {view === 'result' && shown?.meta.verdict && (
-          <span className={'frame-verdict ' + shown.meta.verdict}>{shown.meta.verdict === 'ok' ? 'OK' : shown.meta.verdict === 'ng' ? 'NG' : '等待'}</span>
+        {result?.verdict && (
+          <span className={'frame-verdict ' + result.verdict}>{result.verdict === 'ok' ? 'OK' : result.verdict === 'ng' ? 'NG' : '等待'}</span>
         )}
       </div>
       <footer>
@@ -206,8 +216,8 @@ function CameraPanel({ id, name, statusLine, resultMeta, liveMeta, stats, fresh,
           {reasons.length ? reasons.map((r, i) => <span key={i}>{r}</span>) : state === 'ok' ? <span className="ok-text">合格</span> : <span className="muted">—</span>}
         </div>
         <div className="numbers">
-          <span>推理 <b>{statusLine?.ms ?? shown?.meta.inference_ms ?? '—'}</b> ms</span>
-          <span>目标 <b>{statusLine?.detections ?? shown?.meta.boxes?.length ?? '—'}</b></span>
+          <span>推理 <b>{statusLine?.ms ?? currentFrame?.inference_ms ?? '—'}</b> ms</span>
+          <span>目标 <b>{statusLine?.detections ?? currentFrame?.boxes?.length ?? '—'}</b></span>
           <span>总数 <b>{stats?.total ?? 0}</b></span>
           <span className="ok-text">OK <b>{stats?.ok ?? 0}</b></span>
           <span className="ng-text">NG <b>{stats?.ng ?? 0}</b></span>
@@ -215,9 +225,9 @@ function CameraPanel({ id, name, statusLine, resultMeta, liveMeta, stats, fresh,
         </div>
       </footer>
       {zoom && shown && (
-        <Modal title={`${name}（${id}）· ${view === 'result' ? `帧 #${shown.meta.frame} · ${clock(shown.meta.stamp)}` : '实时画面'}`} onClose={() => setZoom(false)} wide>
+        <Modal title={`${name}（${id}）· ${frameLabel} · ${clock(shown.meta.stamp)}`} onClose={() => setZoom(false)} wide>
           <div className="zoom-view">
-            <FrameView src={shown.src} meta={shown.meta} overlay={overlay && view === 'result'} />
+            <FrameView src={shown.src} meta={shown.meta} overlay={overlay && !!result} />
           </div>
           {frameReasons.length > 0 && <div className="zoom-reasons">{frameReasons.map((r, i) => <span key={i}>{translateReason(r)}</span>)}</div>}
         </Modal>
@@ -304,7 +314,12 @@ function LogView({ logs }: { logs: LogLine[] }) {
   const sources = useMemo(() => Array.from(new Set(logs.map((l) => l.source))).sort(), [logs])
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return logs.filter((l) => (source === 'all' || l.source === source) && (!q || l.text.toLowerCase().includes(q))).slice(-800)
+    return logs.flatMap((line) => {
+      if (source !== 'all' && line.source !== source) return []
+      const text = monitorLogText(line.text)
+      if (!text || (q && !text.toLowerCase().includes(q))) return []
+      return [text === line.text ? line : { ...line, text }]
+    }).slice(-800)
   }, [logs, source, query])
 
   useEffect(() => {
